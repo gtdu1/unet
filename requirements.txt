@@ -1,0 +1,15 @@
+torch
+torchvision
+numpy
+tqdm
+PyYAML
+h5py
+matplotlib
+tensorboard
+Pillow
+einops
+einops-exts
+rotary-embedding-torch
+datasets
+huggingface-hub
+requests
