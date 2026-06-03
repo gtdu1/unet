@@ -435,6 +435,8 @@ class Unet3d(Model):
         block_type = 'resnet',
         convnext_expansion = 4,
         convnext_kernel_size = (3, 7, 7),
+        use_difference_branch = False,
+        difference_fusion = 'gated',
         resnet_groups = 8,
         out_channel = -1,
         in_time = 10,
@@ -445,6 +447,8 @@ class Unet3d(Model):
         self.self_condition = False
         self.in_time = in_time
         self.out_time = out_time
+        self.use_difference_branch = use_difference_branch
+        self.difference_fusion = difference_fusion
 
         # temporal attention and its relative positional encoding
 
@@ -464,6 +468,16 @@ class Unet3d(Model):
 
         # self.init_upsample = nn.ConvTranspose3d(channels, channels, kernel_size=(3,1,1), stride=(transpose_value,1,1))        
         self.init_conv = nn.Conv3d(channels, init_dim, (init_kernel_size, init_kernel_size, init_kernel_size), padding = (init_padding, init_padding, init_padding))
+        if self.use_difference_branch:
+            if difference_fusion not in ('add', 'gated'):
+                raise ValueError(f"Unsupported difference_fusion: {difference_fusion}")
+            self.diff_init_conv = nn.Conv3d(
+                channels,
+                init_dim,
+                (init_kernel_size, init_kernel_size, init_kernel_size),
+                padding = (init_padding, init_padding, init_padding),
+            )
+            self.diff_gate = nn.Conv3d(init_dim * 2, init_dim, 1) if difference_fusion == 'gated' else None
 
         self.init_temporal_attn = Residual(PreNorm(init_dim, temporal_attn(init_dim)))
 
@@ -579,8 +593,16 @@ class Unet3d(Model):
 
         assert not (self.has_cond and not exists(cond)), 'cond must be passed in if cond_dim specified'
         batch, device = x.shape[0], x.device
+        input_seq = x
+        diff = None
+        if self.use_difference_branch:
+            diff = input_seq[:, 1:] - input_seq[:, :-1]
+            zero = torch.zeros_like(input_seq[:, :1])
+            diff = torch.cat((zero, diff), dim = 1)
 
         x = x.permute(0, 4, 1, 2, 3)  # [bz, c, t, x, y]
+        if exists(diff):
+            diff = diff.permute(0, 4, 1, 2, 3)
 
         time = torch.zeros(x.shape[0]).to(x.device)
 
@@ -590,8 +612,17 @@ class Unet3d(Model):
 
         # x = self.init_upsample(x)
         x = x.repeat(1, 1, self.out_time // x.size(2), 1, 1) if self.out_time > x.size(2) else x
+        if exists(diff):
+            diff = diff.repeat(1, 1, self.out_time // diff.size(2), 1, 1) if self.out_time > diff.size(2) else diff
 
         x = self.init_conv(x)
+        if exists(diff):
+            diff_feat = self.diff_init_conv(diff)
+            if self.difference_fusion == 'gated':
+                gate = torch.sigmoid(self.diff_gate(torch.cat((x, diff_feat), dim = 1)))
+                x = x + gate * diff_feat
+            else:
+                x = x + diff_feat
 
         x = self.init_temporal_attn(x, pos_bias = time_rel_pos_bias)
 
