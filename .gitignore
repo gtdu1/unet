@@ -1,0 +1,66 @@
+# =========================
+# datasets / large data
+# =========================
+datasets/
+data/
+hf_dataset/
+*/hf_dataset/
+real/
+numerical/
+
+*.arrow
+*.h5
+*.hdf5
+*.nc
+*.npz
+*.npy
+*.pkl
+*.pickle
+
+# =========================
+# training outputs
+# =========================
+outputs/
+output/
+results/
+result/
+runs/
+logs/
+wandb/
+checkpoints/
+checkpoint/
+ckpts/
+saved_models/
+exp/
+experiments/
+
+# =========================
+# model weights
+# =========================
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# =========================
+# python cache
+# =========================
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+.cache/
+
+# =========================
+# environments
+# =========================
+.env
+.venv/
+venv/
+env/
+conda-meta/
+
+# =========================
+# system files
+# =================
+.DS_Store

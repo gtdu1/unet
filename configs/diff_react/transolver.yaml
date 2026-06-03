@@ -1,0 +1,56 @@
+exp_name: "transolver_diff_react"
+gpu: 3
+seed: 0
+results_path: "./results/"
+
+# data
+dataset_name: "diff_react"
+dataset_root: "./datasets/"
+num_workers: 4
+normalizer: "gaussian"
+train_ratio: 0.6
+val_ratio: 0.2
+test_ratio: 0.2
+interval: 20
+sub_s: 2
+mat_file: "2D_diff-react_NA_NA.h5"
+
+# model
+model_name: "transolver"
+pred_mode: "direct"
+input_steps: 20
+pred_steps: 20
+is_resume: False
+checkpoint_path: "./results/transolver/transolver_diff_react_numerical_False/model.pth"
+mask_prob: 0.0
+noise_scale: 0.0
+
+# Transolver
+transolver_layers: 5
+transolver_hidden: 256
+transolver_dropout: 0.0
+transolver_heads: 8
+transolver_time_input: False
+transolver_act: "gelu"
+transolver_mlp_ratio: 1
+transolver_slice_num: 32
+transolver_ref: 8
+transolver_unified_pos: False
+
+# training
+is_use_tb: True
+epochs: 200
+step_size: 50
+gamma: 0.5
+train_batch_size: 4
+test_batch_size: 4
+lr: 0.001
+clip_grad_norm: 0.
+scheduler: cosine
+num_update: 10000
+
+# evaluation
+N_plot: 1
+N_autoregressive: 1
+probe_diagnostic: False
+N_plot_probe: 0

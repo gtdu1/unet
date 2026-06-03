@@ -1,0 +1,46 @@
+exp_name: "unet_cylinder"
+gpu: 5
+seed: 0
+results_path: "./results/"
+
+# data
+dataset_name: "cylinder"
+dataset_root: "./data/"
+num_workers: 12
+normalizer: "gaussian"
+
+# model
+model_name: "unet"
+pred_mode: "gated_td_residual" # direct, residual, td_residual, td2_residual, gated_td_residual
+gate_channels: 1
+aux_direct_weight: 0.1
+aux_residual_weight: 0.1
+gate_reg_weight: 0.01
+gate_target: 0.5
+input_steps: 20
+pred_steps: 20
+is_resume: False
+checkpoint_path: './results/unet/unet_cylinder_numerical_False/2025-08-27_00-44-01/model_6400.pth' # for resume training
+dim_mults: [1, 2, 4]
+mask_prob: 0.5
+noise_scale: 0.1 # only applicable for numerical data
+
+# training
+is_use_tb: True
+epochs: 200
+step_size: 50
+gamma: 0.5
+train_batch_size: 3
+test_batch_size: 3
+lr: 0.0001
+clip_grad_norm: 0.
+scheduler: cosine # step, cosine
+num_update: 10000
+amp: True
+amp_dtype: "float16"
+
+# evaluation
+N_plot: 1
+N_autoregressive: 1
+probe_diagnostic: True
+N_plot_probe: 12
