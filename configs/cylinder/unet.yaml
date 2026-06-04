@@ -6,14 +6,14 @@ results_path: "./results/"
 # data
 dataset_name: "cylinder"
 dataset_root: "./data/"
-num_workers: 12
+num_workers: 2
 normalizer: "gaussian"
 
 # model
 model_name: "unet"
 pred_mode: "gated_td_residual" # direct, residual, td_residual, td2_residual, gated_td_residual
 gate_channels: 1
-aux_direct_weight: 0.1
+aux_direct_weight: 0.1. 
 aux_residual_weight: 0.1
 gate_reg_weight: 0.01
 gate_target: 0.5

@@ -44,13 +44,7 @@ def load_model(train_dataset, device='cpu', **kwargs):
             'in_time': input_shape[0],
             'out_time': output_shape[0],
         }
-        if model_name == 'gunet':
-            model_kwargs['block_type'] = kwargs.get('block_type', 'resnet')
-            model_kwargs['convnext_expansion'] = kwargs.get('convnext_expansion', 4)
-            model_kwargs['convnext_kernel_size'] = kwargs.get('convnext_kernel_size', (3, 7, 7))
-            model_kwargs['use_difference_branch'] = kwargs.get('use_difference_branch', False)
-            model_kwargs['difference_fusion'] = kwargs.get('difference_fusion', 'gated')
-        else:
+        if model_name != 'gunet':
             model_kwargs.update({
                 'pred_mode': pred_mode,
                 'gate_channels': kwargs.get('gate_channels', 1),

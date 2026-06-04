@@ -6,7 +6,7 @@ results_path: "./results/"
 # data
 dataset_name: "cylinder"
 dataset_root: "./data/"
-num_workers: 12
+num_workers: 2
 normalizer: "gaussian"
 
 # model
