@@ -16,7 +16,7 @@ sub_s: 2
 
 # model
 model_name: "unet"
-pred_mode: "direct"
+pred_mode: "gated_td_residual"
 aux_direct_weight: 0.1
 aux_residual_weight: 0.1
 gate_reg_weight: 0.01

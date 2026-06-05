@@ -1,5 +1,5 @@
 exp_name: "unet_cylinder"
-gpu: 5
+gpu: 1
 seed: 0
 results_path: "./results/"
 

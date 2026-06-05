@@ -234,6 +234,14 @@ class ResnetBlock(nn.Module):
         return h + self.res_conv(x)
 
 
+class TemporalDifferenceConcat(nn.Module):
+    def forward(self, x):
+        diffs = x[:, 1:] - x[:, :-1]
+        zero_diff = torch.zeros_like(x[:, :1])
+        diffs = torch.cat((zero_diff, diffs), dim = 1)
+        return torch.cat((x, diffs), dim = -1)
+
+
 class SpatialLinearAttention(nn.Module):
     def __init__(self, dim, heads = 4, dim_head = 32):
         super().__init__()
@@ -383,6 +391,7 @@ class Unet3d(Model):
         self.self_condition = False
         self.in_time = in_time
         self.out_time = out_time
+        self.temporal_difference_concat = TemporalDifferenceConcat()
 
         # temporal attention and its relative positional encoding
 
@@ -400,8 +409,8 @@ class Unet3d(Model):
         init_padding = init_kernel_size // 2
         self.transpose_value = out_time // in_time
 
-        # self.init_upsample = nn.ConvTranspose3d(channels, channels, kernel_size=(3,1,1), stride=(transpose_value,1,1))        
-        self.init_conv = nn.Conv3d(channels, init_dim, (init_kernel_size, init_kernel_size, init_kernel_size), padding = (init_padding, init_padding, init_padding))
+        # self.init_upsample = nn.ConvTranspose3d(channels, channels, kernel_size=(3,1,1), stride=(transpose_value,1,1))
+        self.init_conv = nn.Conv3d(channels * 2, init_dim, (init_kernel_size, init_kernel_size, init_kernel_size), padding = (init_padding, init_padding, init_padding))
 
         self.init_temporal_attn = Residual(PreNorm(init_dim, temporal_attn(init_dim)))
 
@@ -512,6 +521,7 @@ class Unet3d(Model):
         assert not (self.has_cond and not exists(cond)), 'cond must be passed in if cond_dim specified'
         batch, device = x.shape[0], x.device
 
+        x = self.temporal_difference_concat(x)
         x = x.permute(0, 4, 1, 2, 3)  # [bz, c, t, x, y]
 
         time = torch.zeros(x.shape[0]).to(x.device)

@@ -6,7 +6,7 @@ results_path: "./results/"
 # data
 dataset_name: "diff_react"
 dataset_root: "./datasets/"
-num_workers: 4
+num_workers: 2
 normalizer: "gaussian"
 train_ratio: 0.6
 val_ratio: 0.2
