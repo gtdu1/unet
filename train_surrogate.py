@@ -226,8 +226,8 @@ if __name__ == "__main__":
                 
             logging.info(f"\nIteration {iteration}, train loss: {total_loss / count:.5f}")
             logging.info(f"Validation results: \n" + \
-                        f"normalized mse loss: {normalized_test_loss:.5f}, rmse: {test_rmse:.5f}, mae: {test_mae:.5f}, rel l2 error: " + \
-                        f"{test_rel_l2_error:.5f}")
+                        f"normalized mse loss: {normalized_test_loss:.7f}, rmse: {test_rmse:.7f}, mae: {test_mae:.7f}, rel l2 error: " + \
+                        f"{test_rel_l2_error:.7f}")
             total_loss = 0.
             count = 0
 

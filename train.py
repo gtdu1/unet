@@ -628,11 +628,11 @@ if __name__ == "__main__":
                 )
             logging.info(
                 f"Validation results: \n"
-                + f"normalized mse loss: {normalized_val_loss:.5f}, rmse: {val_rmse:.5f}, mae: {val_mae:.5f}, rel l2 error: "
-                + f"{val_rel_l2_error:.5f}, r2: {val_r2:.5f}, ke error: {val_ke_error:.5f}, f error: {val_f_error:.5f}, "
-                + f"low f error: {val_low_f_error:.5f}, mid f error: {val_mid_f_error:.5f}, high f error: {val_high_f_error:.5f}, "
-                + f"rel low f error: {val_rel_low_f_error:.5f}, rel mid f error: {val_rel_mid_f_error:.5f}, rel high f error: "
-                + f"{val_rel_high_f_error:.5f}, freq error: {val_freq_error:.5f}"
+                + f"normalized mse loss: {normalized_val_loss:.7f}, rmse: {val_rmse:.7f}, mae: {val_mae:.7f}, rel l2 error: "
+                + f"{val_rel_l2_error:.7f}, r2: {val_r2:.7f}, ke error: {val_ke_error:.7f}, f error: {val_f_error:.7f}, "
+                + f"low f error: {val_low_f_error:.7f}, mid f error: {val_mid_f_error:.7f}, high f error: {val_high_f_error:.7f}, "
+                + f"rel low f error: {val_rel_low_f_error:.7f}, rel mid f error: {val_rel_mid_f_error:.7f}, rel high f error: "
+                + f"{val_rel_high_f_error:.7f}, freq error: {val_freq_error:.7f}"
                 + val_gate_message
             )
             total_loss = 0.0

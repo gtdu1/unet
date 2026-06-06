@@ -13,9 +13,13 @@ def load_model(train_dataset, device='cpu', **kwargs):
     output_shape = target.shape
     pred_mode = kwargs.get('predict_mode') or kwargs.get('pred_mode') or 'direct'
     validate_pred_mode(pred_mode)
-    if model_name not in ('unet',) and pred_mode == 'gated_td_residual':
+    gated_modes = ('gated_td_residual', 'typed_gated_td_residual')
+    temporal_difference_modes = (*gated_modes, 'flow_warp_residual')
+    if model_name not in ('unet',) and pred_mode in gated_modes:
         raise ValueError(f"{pred_mode} is currently implemented for U-Net only.")
-    if pred_mode in ('td_residual', 'gated_td_residual'):
+    if model_name not in ('unet',) and pred_mode == 'flow_warp_residual':
+        raise ValueError("flow_warp_residual is currently implemented for U-Net only.")
+    if pred_mode in ('td_residual', *temporal_difference_modes):
         channels = input_shape[-1] * 2
     elif pred_mode == 'td2_residual':
         channels = input_shape[-1] * (
@@ -50,10 +54,10 @@ def load_model(train_dataset, device='cpu', **kwargs):
                 'gate_channels': kwargs.get('gate_channels', 1),
                 'return_gate': kwargs.get('return_gate', False),
                 'gate_bias_init': kwargs.get('gate_bias_init', 1.0),
-                'use_temporal_difference': kwargs.get(
-                    'use_temporal_difference',
-                    pred_mode in ('td_residual', 'gated_td_residual'),
-                ),
+                    'use_temporal_difference': kwargs.get(
+                        'use_temporal_difference',
+                        pred_mode in ('td_residual', *temporal_difference_modes),
+                    ),
                 'fixed_gate_value': kwargs.get('fixed_gate_value', None),
             })
 

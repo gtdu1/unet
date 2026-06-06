@@ -2,6 +2,7 @@ import math
 import copy
 import torch
 from torch import nn, einsum
+import torch.nn.functional as F
 from functools import partial
 
 from torch.utils import data
@@ -390,14 +391,36 @@ class Unet3d(Model):
         self.in_time = in_time
         self.out_time = out_time
         self.pred_mode = pred_mode
+        self.is_flow_warp_pred_mode = pred_mode == "flow_warp_residual"
+        self.is_gated_pred_mode = pred_mode in (
+            "gated_td_residual",
+            "typed_gated_td_residual",
+        )
+        self.is_typed_gated_pred_mode = pred_mode == "typed_gated_td_residual"
         self.gate_channels = gate_channels
         self.return_gate = return_gate
         self.use_temporal_difference = (
-            pred_mode in ("td_residual", "gated_td_residual")
+            pred_mode in (
+                "td_residual",
+                "gated_td_residual",
+                "typed_gated_td_residual",
+                "flow_warp_residual",
+            )
             if use_temporal_difference is None
             else use_temporal_difference
         )
         self.fixed_gate_value = fixed_gate_value
+        if self.is_typed_gated_pred_mode:
+            if channels % 2 != 0:
+                raise ValueError(
+                    "typed_gated_td_residual expects concatenated [state, delta] "
+                    f"channels, got channels={channels}."
+                )
+            self.type_group_channels = channels // 2
+            self.type_scale = nn.Parameter(torch.ones(2, self.type_group_channels))
+            self.type_shift = nn.Parameter(torch.zeros(2, self.type_group_channels))
+        else:
+            self.type_group_channels = None
 
         # temporal attention and its relative positional encoding
 
@@ -491,7 +514,7 @@ class Unet3d(Model):
                 Upsample(dim_in) if not is_last else nn.Identity()
             ]))
 
-        if self.pred_mode == "gated_td_residual":
+        if self.is_gated_pred_mode:
             self.final_block = block_klass(dim * 2, dim)
             self.residual_head = nn.Conv3d(dim, out_dim, 1)
             self.direct_head = nn.Conv3d(dim, out_dim, 1)
@@ -499,11 +522,55 @@ class Unet3d(Model):
             self.gate_head = nn.Conv3d(dim, gate_channels, 1)
             if gate_bias_init is not None:
                 nn.init.constant_(self.gate_head.bias, gate_bias_init)
+        elif self.is_flow_warp_pred_mode:
+            self.final_block = block_klass(dim * 2, dim)
+            self.flow_head = nn.Conv3d(dim, 2, 1)
+            self.residual_head = nn.Conv3d(dim, out_dim, 1)
+            self.confidence_head = nn.Conv3d(dim, 1, 1)
+            nn.init.zeros_(self.flow_head.weight)
+            nn.init.zeros_(self.flow_head.bias)
+            nn.init.zeros_(self.residual_head.weight)
+            nn.init.zeros_(self.residual_head.bias)
+            nn.init.constant_(self.confidence_head.bias, -1.0)
         else:
             self.final_conv = nn.Sequential(
                 block_klass(dim * 2, dim),
                 nn.Conv3d(dim, out_dim, 1)
             )
+
+    @staticmethod
+    def warp_last_frame(last_frame, flow):
+        """Backward-warp a last observed field with per-future-step pixel flow."""
+        b, c, _, height, width = last_frame.shape
+        _, _, t, flow_height, flow_width = flow.shape
+        assert height == flow_height and width == flow_width, (
+            f"last_frame spatial shape {(height, width)} must match flow spatial shape "
+            f"{(flow_height, flow_width)}."
+        )
+
+        source = last_frame.squeeze(2).repeat_interleave(t, dim=0)
+        flow = flow.permute(0, 2, 3, 4, 1).reshape(b * t, height, width, 2)
+
+        y = torch.linspace(-1.0, 1.0, height, device=flow.device, dtype=flow.dtype)
+        x = torch.linspace(-1.0, 1.0, width, device=flow.device, dtype=flow.dtype)
+        yy, xx = torch.meshgrid(y, x)
+        base_grid = torch.stack((xx, yy), dim=-1).unsqueeze(0)
+
+        norm_x = 2.0 / max(width - 1, 1)
+        norm_y = 2.0 / max(height - 1, 1)
+        norm_flow = torch.stack(
+            (flow[..., 0] * norm_x, flow[..., 1] * norm_y),
+            dim=-1,
+        )
+        grid = base_grid + norm_flow
+        warped = F.grid_sample(
+            source,
+            grid,
+            mode="bilinear",
+            padding_mode="border",
+            align_corners=True,
+        )
+        return warped.reshape(b, t, c, height, width).permute(0, 2, 1, 3, 4)
 
     def forward_with_cond_scale(
         self,
@@ -534,6 +601,19 @@ class Unet3d(Model):
         input_seq = x
 
         x = x.permute(0, 4, 1, 2, 3)  # [bz, c, t, x, y]
+        if self.is_typed_gated_pred_mode:
+            state, delta = x.split(self.type_group_channels, dim=1)
+            state = (
+                state
+                * self.type_scale[0].view(1, -1, 1, 1, 1)
+                + self.type_shift[0].view(1, -1, 1, 1, 1)
+            )
+            delta = (
+                delta
+                * self.type_scale[1].view(1, -1, 1, 1, 1)
+                + self.type_shift[1].view(1, -1, 1, 1, 1)
+            )
+            x = torch.cat((state, delta), dim=1)
 
         time = torch.zeros(x.shape[0]).to(x.device)
 
@@ -585,7 +665,7 @@ class Unet3d(Model):
 
         x = torch.cat((x, r), dim = 1)
 
-        if self.pred_mode == "gated_td_residual":
+        if self.is_gated_pred_mode:
             # Internal U-Net layout: [B, C, T, H, W].
             x = self.final_block(x)
             delta_pred = self.residual_head(x)
@@ -632,6 +712,30 @@ class Unet3d(Model):
                 "gate": gate.permute(0, 2, 3, 4, 1),
             }
             return output
+
+        if self.is_flow_warp_pred_mode:
+            x = self.final_block(x)
+            flow = self.flow_head(x)
+            residual = self.residual_head(x)
+            confidence = torch.sigmoid(self.confidence_head(x))
+
+            last_frame = input_seq[:, -1:, ..., : residual.shape[1]]
+            last_frame = last_frame.permute(0, 4, 1, 2, 3)
+            warped = self.warp_last_frame(last_frame, flow)
+            pred = warped + confidence * residual
+
+            assert pred.shape == residual.shape, (
+                f"pred shape {tuple(pred.shape)} must match residual shape "
+                f"{tuple(residual.shape)}."
+            )
+
+            return {
+                "pred": pred.permute(0, 2, 3, 4, 1),
+                "warped_pred": warped.permute(0, 2, 3, 4, 1),
+                "residual_pred": residual.permute(0, 2, 3, 4, 1),
+                "flow": flow.permute(0, 2, 3, 4, 1),
+                "confidence": confidence.permute(0, 2, 3, 4, 1),
+            }
 
         x = self.final_conv(x)
 

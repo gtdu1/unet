@@ -1,4 +1,4 @@
-exp_name: "unet_cylinder"
+exp_name: "unet_cylinder_flow_warp_residual_v2"
 gpu: 5
 seed: 0
 results_path: "./results/"
@@ -6,12 +6,17 @@ results_path: "./results/"
 # data
 dataset_name: "cylinder"
 dataset_root: "./data/"
-num_workers: 2
+num_workers: 12
 normalizer: "gaussian"
 
 # model
 model_name: "unet"
-pred_mode: "direct"
+pred_mode: "flow_warp_residual"
+flow_smooth_weight: 0.001
+flow_magnitude_weight: 0.0001
+residual_reg_weight: 0.0001
+confidence_reg_weight: 0.0
+confidence_target: 0.5
 input_steps: 20
 pred_steps: 20
 is_resume: False

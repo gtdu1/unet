@@ -11,6 +11,8 @@ VALID_PRED_MODES = (
     "td_residual",
     "td2_residual",
     "gated_td_residual",
+    "typed_gated_td_residual",
+    "flow_warp_residual",
     
 )
 
@@ -25,9 +27,20 @@ def build_model_input(input_seq, pred_mode, debug=False):
     validate_pred_mode(pred_mode)
     diffs = None
     accels = None
-    if pred_mode not in ("td_residual", "td2_residual", "gated_td_residual"):
+    if pred_mode not in (
+        "td_residual",
+        "td2_residual",
+        "gated_td_residual",
+        "typed_gated_td_residual",
+        "flow_warp_residual",
+    ):
         model_input = input_seq
-    elif pred_mode in ("td_residual", "gated_td_residual"):
+    elif pred_mode in (
+        "td_residual",
+        "gated_td_residual",
+        "typed_gated_td_residual",
+        "flow_warp_residual",
+    ):
         diffs = input_seq[:, 1:] - input_seq[:, :-1]
         zero_diff = torch.zeros_like(input_seq[:, :1])
         diffs = torch.cat([zero_diff, diffs], dim=1)
@@ -78,7 +91,12 @@ def predict_sequence(model, input_seq, pred_mode="direct", debug=False, return_a
         }
         model_output = model_output["pred"]
 
-    if pred_mode in ("direct", "gated_td_residual"):
+    if pred_mode in (
+        "direct",
+        "gated_td_residual",
+        "typed_gated_td_residual",
+        "flow_warp_residual",
+    ):
         pred_seq = model_output
     elif pred_mode in ("residual", "td_residual", "td2_residual"):
         pred_seq = residual_to_states(model_output, input_seq)

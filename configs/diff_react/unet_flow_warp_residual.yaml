@@ -1,0 +1,50 @@
+exp_name: "unet_diff_react_flow_warp_residual_v2"
+gpu: 6
+seed: 0
+results_path: "./results/"
+
+# data
+dataset_name: "diff_react"
+dataset_root: "./datasets/"
+num_workers: 4
+normalizer: "gaussian"
+train_ratio: 0.6
+val_ratio: 0.2
+test_ratio: 0.2
+interval: 20
+sub_s: 2
+mat_file: "2D_diff-react_NA_NA.h5"
+
+# model
+model_name: "unet"
+pred_mode: "flow_warp_residual"
+flow_smooth_weight: 0.001
+flow_magnitude_weight: 0.0001
+residual_reg_weight: 0.0001
+confidence_reg_weight: 0.0
+confidence_target: 0.5
+input_steps: 20
+pred_steps: 20
+is_resume: False
+checkpoint_path: "./results/unet/unet_diff_react_numerical_False/model.pth"
+dim_mults: [1, 2, 4]
+mask_prob: 0.0
+noise_scale: 0.0
+
+# training
+is_use_tb: True
+epochs: 200
+step_size: 50
+gamma: 0.5
+train_batch_size: 4
+test_batch_size: 4
+lr: 0.001
+clip_grad_norm: 0.
+scheduler: cosine
+num_update: 10000
+
+# evaluation
+N_plot: 1
+N_autoregressive: 1
+probe_diagnostic: False
+N_plot_probe: 0

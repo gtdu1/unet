@@ -36,6 +36,22 @@ def parse_args():
     parser.add_argument("--make_gif", action="store_true")
     parser.add_argument("--gif_fps", type=float, default=4.0)
     parser.add_argument(
+        "--visualize_delta",
+        action="store_true",
+        help="Also visualize temporal changes x[t+1] - x[t] over the selected window.",
+    )
+    parser.add_argument(
+        "--delta_cmap",
+        type=str,
+        default="coolwarm",
+        help="Matplotlib colormap for signed temporal differences.",
+    )
+    parser.add_argument(
+        "--per_frame_delta_scale",
+        action="store_true",
+        help="Scale each delta frame independently instead of using one symmetric range.",
+    )
+    parser.add_argument(
         "--per_frame_scale",
         action="store_true",
         help="Scale each frame independently in overview plots to reveal weak late-time structures.",
@@ -117,6 +133,94 @@ def save_overview(
             ax.set_xticks([])
             ax.set_yticks([])
             fig.colorbar(im, ax=ax, fraction=0.046, pad=0.02)
+
+    fig.suptitle(sample_meta, fontsize=11)
+    fig.savefig(output_path, dpi=dpi)
+    plt.close(fig)
+
+
+def symmetric_limits(values):
+    vmax = float(np.max(np.abs(values)))
+    if vmax == 0.0:
+        vmax = 1.0
+    return -vmax, vmax
+
+
+def save_delta_overview(
+    delta_sequence,
+    in_step,
+    channels,
+    frame_indices,
+    sample_meta,
+    output_path,
+    dpi,
+    cmap="coolwarm",
+    per_frame_scale=False,
+):
+    n_rows = len(channels)
+    n_cols = len(frame_indices)
+    fig, axes = plt.subplots(
+        n_rows,
+        n_cols,
+        figsize=(2.35 * n_cols, 2.45 * n_rows),
+        squeeze=False,
+        constrained_layout=True,
+    )
+
+    for row, channel in enumerate(channels):
+        values = delta_sequence[..., channel]
+        global_vmin, global_vmax = symmetric_limits(values)
+        for col, frame_idx in enumerate(frame_indices):
+            ax = axes[row, col]
+            if per_frame_scale:
+                vmin, vmax = symmetric_limits(values[frame_idx])
+            else:
+                vmin, vmax = global_vmin, global_vmax
+            im = ax.imshow(values[frame_idx], origin="lower", cmap=cmap, vmin=vmin, vmax=vmax)
+            source_t = frame_idx
+            target_t = frame_idx + 1
+            stage = "input" if target_t < in_step else "target"
+            if source_t < in_step <= target_t:
+                stage = "split"
+            ax.set_title(
+                f"d{channel_label(channel)} | {stage} t={source_t}->{target_t}",
+                fontsize=8,
+            )
+            ax.set_xticks([])
+            ax.set_yticks([])
+            fig.colorbar(im, ax=ax, fraction=0.046, pad=0.02)
+
+    fig.suptitle(sample_meta, fontsize=11)
+    fig.savefig(output_path, dpi=dpi)
+    plt.close(fig)
+
+
+def save_delta_stats(delta_sequence, in_step, channels, sample_meta, output_path, dpi):
+    time_axis = np.arange(delta_sequence.shape[0])
+    fig, axes = plt.subplots(
+        len(channels),
+        1,
+        figsize=(9.5, 2.9 * len(channels)),
+        squeeze=False,
+        constrained_layout=True,
+    )
+
+    for row, channel in enumerate(channels):
+        values = delta_sequence[..., channel]
+        abs_values = np.abs(values)
+        mean_abs = abs_values.mean(axis=(1, 2))
+        rms = np.sqrt(np.mean(values**2, axis=(1, 2)))
+        p95_abs = np.percentile(abs_values, 95, axis=(1, 2))
+        ax = axes[row, 0]
+        ax.plot(time_axis, mean_abs, linewidth=1.8, label="mean |delta|")
+        ax.plot(time_axis, rms, linewidth=1.8, label="rms delta")
+        ax.plot(time_axis, p95_abs, linewidth=1.5, label="p95 |delta|")
+        ax.axvline(in_step - 1.5, color="#d62728", linestyle="--", linewidth=1.2, label="input/target split")
+        ax.set_title(f"d{channel_label(channel)} temporal change magnitude")
+        ax.set_xlabel("delta frame t -> t+1")
+        ax.set_ylabel("change magnitude")
+        ax.grid(alpha=0.25)
+        ax.legend(loc="best", fontsize=8)
 
     fig.suptitle(sample_meta, fontsize=11)
     fig.savefig(output_path, dpi=dpi)
@@ -228,6 +332,35 @@ def save_gif(sequence, in_step, channels, output_dir, stem, fps):
         imageio.mimsave(gif_path, frames, fps=fps)
 
 
+def save_delta_gif(delta_sequence, in_step, channels, output_dir, stem, fps, cmap):
+    try:
+        import imageio.v2 as imageio
+    except ImportError as exc:
+        raise RuntimeError("Install imageio or run without --make_gif.") from exc
+
+    for channel in channels:
+        values = delta_sequence[..., channel]
+        vmin, vmax = symmetric_limits(values)
+        frames = []
+        for frame_idx in range(delta_sequence.shape[0]):
+            fig, ax = plt.subplots(figsize=(4, 4), constrained_layout=True)
+            ax.imshow(values[frame_idx], origin="lower", cmap=cmap, vmin=vmin, vmax=vmax)
+            target_t = frame_idx + 1
+            stage = "input" if target_t < in_step else "target"
+            if frame_idx < in_step <= target_t:
+                stage = "split"
+            ax.set_title(f"d{channel_label(channel)} | {stage} t={frame_idx}->{target_t}")
+            ax.set_xticks([])
+            ax.set_yticks([])
+            fig.canvas.draw()
+            image = np.asarray(fig.canvas.buffer_rgba())[..., :3].copy()
+            frames.append(image)
+            plt.close(fig)
+
+        gif_path = output_dir / f"{stem}_delta_{channel_label(channel)}.gif"
+        imageio.mimsave(gif_path, frames, fps=fps)
+
+
 def main():
     args = parse_args()
     args = add_args_from_config(args)
@@ -267,6 +400,8 @@ def main():
             f"time={time_id}, shape={tuple(sequence.shape)}"
         )
         frame_indices = select_frame_indices(sequence.shape[0], args.max_frames)
+        delta_sequence = sequence[1:] - sequence[:-1]
+        delta_frame_indices = select_frame_indices(delta_sequence.shape[0], args.max_frames)
 
         overview_path = output_dir / f"{stem}_overview.png"
         stats_path = output_dir / f"{stem}_stats.png"
@@ -282,8 +417,38 @@ def main():
         )
         save_channel_stats(sequence, in_step, channels, sample_meta, stats_path, args.dpi)
         saved_paths.extend([overview_path, stats_path])
+        if args.visualize_delta:
+            delta_meta = (
+                f"diff-react delta {args.mode} sample={sample_idx}, sim={sim_id}, "
+                f"time={time_id}, delta_shape={tuple(delta_sequence.shape)}"
+            )
+            delta_overview_path = output_dir / f"{stem}_delta_overview.png"
+            delta_stats_path = output_dir / f"{stem}_delta_stats.png"
+            save_delta_overview(
+                delta_sequence,
+                in_step,
+                channels,
+                delta_frame_indices,
+                delta_meta,
+                delta_overview_path,
+                args.dpi,
+                cmap=args.delta_cmap,
+                per_frame_scale=args.per_frame_delta_scale,
+            )
+            save_delta_stats(delta_sequence, in_step, channels, delta_meta, delta_stats_path, args.dpi)
+            saved_paths.extend([delta_overview_path, delta_stats_path])
         if args.make_gif:
             save_gif(sequence, in_step, channels, output_dir, stem, args.gif_fps)
+            if args.visualize_delta:
+                save_delta_gif(
+                    delta_sequence,
+                    in_step,
+                    channels,
+                    output_dir,
+                    stem,
+                    args.gif_fps,
+                    args.delta_cmap,
+                )
 
     print(f"Dataset samples: {len(dataset)}")
     print(f"Input shape: {tuple(first_record['inputs'].shape)}")
