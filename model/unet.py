@@ -392,6 +392,7 @@ class Unet3d(Model):
         self.out_time = out_time
         self.pred_mode = pred_mode
         self.is_flow_warp_pred_mode = pred_mode == "flow_warp_residual"
+        self.is_feature_warp_pred_mode = pred_mode == "feature_warp_residual"
         self.is_gated_pred_mode = pred_mode in (
             "gated_td_residual",
             "typed_gated_td_residual",
@@ -405,6 +406,7 @@ class Unet3d(Model):
                 "gated_td_residual",
                 "typed_gated_td_residual",
                 "flow_warp_residual",
+                "feature_warp_residual",
             )
             if use_temporal_difference is None
             else use_temporal_difference
@@ -503,6 +505,16 @@ class Unet3d(Model):
         self.mid_temporal_attn = Residual(PreNorm(mid_dim, temporal_attn(mid_dim)))
 
         self.mid_block2 = block_klass_cond(mid_dim, mid_dim)
+        if self.is_feature_warp_pred_mode:
+            self.latent_flow_head = nn.Conv3d(mid_dim, 2, 1)
+            self.latent_residual_head = nn.Conv3d(mid_dim, mid_dim, 1)
+            self.latent_confidence_head = nn.Conv3d(mid_dim, 1, 1)
+            nn.init.zeros_(self.latent_flow_head.weight)
+            nn.init.zeros_(self.latent_flow_head.bias)
+            nn.init.zeros_(self.latent_residual_head.weight)
+            nn.init.zeros_(self.latent_residual_head.bias)
+            nn.init.constant_(self.latent_confidence_head.bias, -1.0)
+
         for ind, (dim_in, dim_out) in enumerate(reversed(in_out)):
             is_last = ind >= (num_resolutions - 1)
 
@@ -654,6 +666,20 @@ class Unet3d(Model):
         x = self.mid_spatial_attn(x)
         x = self.mid_temporal_attn(x, pos_bias = time_rel_pos_bias, focus_present_mask = focus_present_mask)
         x = self.mid_block2(x, t)
+        feature_warp_output = None
+        if self.is_feature_warp_pred_mode:
+            latent_flow = self.latent_flow_head(x)
+            latent_residual = self.latent_residual_head(x)
+            latent_confidence = torch.sigmoid(self.latent_confidence_head(x))
+            last_latent = x[:, :, -1:]
+            latent_warped = self.warp_last_frame(last_latent, latent_flow)
+            x = latent_warped + latent_confidence * latent_residual
+            feature_warp_output = {
+                "latent_flow": latent_flow.permute(0, 2, 3, 4, 1),
+                "latent_residual": latent_residual.permute(0, 2, 3, 4, 1),
+                "latent_confidence": latent_confidence.permute(0, 2, 3, 4, 1),
+                "latent_warped": latent_warped.permute(0, 2, 3, 4, 1),
+            }
 
         for block1, block2, spatial_attn, temporal_attn, upsample in self.ups:
             x = torch.cat((x, h.pop()), dim = 1)
@@ -740,6 +766,9 @@ class Unet3d(Model):
         x = self.final_conv(x)
 
         x = x.permute(0,2,3,4,1)
+
+        if self.is_feature_warp_pred_mode:
+            return {"pred": x, **feature_warp_output}
 
         return x
 

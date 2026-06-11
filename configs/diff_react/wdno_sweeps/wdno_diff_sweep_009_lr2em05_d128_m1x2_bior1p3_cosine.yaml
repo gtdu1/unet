@@ -1,0 +1,54 @@
+exp_name: "wdno_diff_sweep_009_lr2em05_d128_m1x2_bior1p3_cosine"
+gpu: 5
+seed: 0
+results_path: "./results/"
+
+# data
+dataset_name: "diff_react"
+dataset_root: "./datasets/"
+num_workers: 4
+normalizer: "gaussian"
+train_ratio: 0.6
+val_ratio: 0.2
+test_ratio: 0.2
+interval: 20
+sub_s: 2
+mat_file: "2D_diff-react_NA_NA.h5"
+train_data_type: "numerical"
+
+# model
+model_name: "wdno"
+pred_mode: "direct"
+input_steps: 20
+pred_steps: 20
+is_resume: False
+checkpoint_path: "./results/wdno/wdno_diff_react_20to20_numerical_False/model.pth"
+dim: 128
+dim_mults: [1, 2]
+wave_type: "bior1.3"
+pad_mode: "zero"
+loss_type: "l2"
+timesteps: 1000
+beta_schedule: "cosine"
+sampling_timesteps: 20
+ddim_sampling_eta: 1
+mask_prob: 0
+noise_scale: 0
+
+# training
+is_use_tb: False
+epochs: 200
+step_size: 50
+gamma: 0.5
+train_batch_size: 1
+test_batch_size: 1
+lr: 0.00002
+clip_grad_norm: 1
+scheduler: "cosine"
+num_update: 3000
+val_interval: 1000
+max_val_batches: 4
+
+# evaluation
+N_plot: 0
+N_autoregressive: 1

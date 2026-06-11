@@ -1,0 +1,24 @@
+base_config: "configs/shallow_water/transolver.yaml"
+metric: "rmse"
+mode: "min"
+max_trials: null
+
+# Same compact grid used for diff_react so the two Transolver searches
+# are directly comparable.
+search_space:
+  lr: [0.001, 0.0005]
+  transolver_layers: [3, 5]
+  transolver_hidden: [128, 256]
+  transolver_heads: [4, 8]
+
+fixed:
+  exp_name: "transolver_shallow_water_search"
+  dataset_name: "shallow_water"
+  model_name: "transolver"
+  pred_mode: "direct"
+  train_batch_size: 2
+  transolver_slice_num: 32
+  transolver_dropout: 0.0
+  num_update: 10000
+  scheduler: "cosine"
+  is_use_tb: false

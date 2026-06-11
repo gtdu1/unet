@@ -552,6 +552,11 @@ def _select_dataset_class(args):
         "test_ratio",
         "sub_s",
         "mat_file",
+        "variable_name",
+        "ntrain",
+        "ntest",
+        "r",
+        "h",
     ):
         if hasattr(args, name):
             common_kwargs[name] = getattr(args, name)
@@ -984,8 +989,6 @@ if __name__ == "__main__":
                 train_detail_message = (
                     ", loss_main: "
                     + f"{total_loss_details.get('loss_main', 0.0) / count:.8f}"
-                    + ", loss_warp: "
-                    + f"{total_loss_details.get('loss_warp', 0.0) / count:.8f}"
                     + ", loss_flow_smooth: "
                     + f"{total_loss_details.get('loss_flow_smooth', 0.0) / count:.8f}"
                     + ", loss_flow_mag: "
@@ -1002,9 +1005,14 @@ if __name__ == "__main__":
                     + f"{total_loss_details.get('confidence_std', 0.0) / count:.8f}"
                     + ", residual_abs_mean: "
                     + f"{total_loss_details.get('residual_abs_mean', 0.0) / count:.8f}"
-                    + ", transport_ratio: "
-                    + f"{total_loss_details.get('transport_ratio', 0.0) / count:.8f}"
                 )
+                if args.pred_mode == FLOW_WARP_PRED_MODE:
+                    train_detail_message += (
+                        ", loss_warp: "
+                        + f"{total_loss_details.get('loss_warp', 0.0) / count:.8f}"
+                        + ", transport_ratio: "
+                        + f"{total_loss_details.get('transport_ratio', 0.0) / count:.8f}"
+                    )
             logging.info(
                 f"\nIteration {iteration}, train loss: {total_loss / count:.8f}"
                 + train_detail_message

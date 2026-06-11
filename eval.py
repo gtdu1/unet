@@ -41,7 +41,15 @@ parser.add_argument(
     "--pred_mode",
     type=str,
     default=None,
-    choices=["direct", "residual", "td_residual", "td2_residual", "gated_td_residual"],
+    choices=[
+        "direct",
+        "residual",
+        "td_residual",
+        "td2_residual",
+        "gated_td_residual",
+        "typed_gated_td_residual",
+        "flow_warp_residual",
+    ],
 )
 parser.add_argument("--input_steps", type=int, default=None)
 parser.add_argument("--pred_steps", type=int, default=None)
@@ -354,16 +362,16 @@ if __name__ == "__main__":
 
         logging.info(
             f"Test results: \n"
-            + f"normalized mse loss: {normalized_test_loss:.5f}, rmse: {test_rmse:.5f}, mae: {test_mae:.5f}, rel l2 error: "
-            + f"{test_rel_l2_error:.5f}, r2: {test_r2:.5f}, ke error: {test_ke_error:.5f}, f error: {test_f_error:.5f}, "
-            + f"low f error: {test_low_f_error:.5f}, mid f error: {test_mid_f_error:.5f}, high f error: {test_high_f_error:.5f}, "
-            + f"rel low f error: {test_rel_low_f_error:.5f}, rel mid f error: {test_rel_mid_f_error:.5f}, rel high f error: "
-            + f"{test_rel_high_f_error:.5f}, freq error: {test_freq_error:.5f}"
+            + f"normalized mse loss: {normalized_test_loss:.8f}, rmse: {test_rmse:.8f}, mae: {test_mae:.8f}, rel l2 error: "
+            + f"{test_rel_l2_error:.8f}, r2: {test_r2:.8f}, ke error: {test_ke_error:.8f}, f error: {test_f_error:.8f}, "
+            + f"low f error: {test_low_f_error:.8f}, mid f error: {test_mid_f_error:.8f}, high f error: {test_high_f_error:.8f}, "
+            + f"rel low f error: {test_rel_low_f_error:.8f}, rel mid f error: {test_rel_mid_f_error:.8f}, rel high f error: "
+            + f"{test_rel_high_f_error:.8f}, freq error: {test_freq_error:.8f}"
         )
 
         if hasattr(args, "probe_diagnostic") and args.probe_diagnostic:
             probe_error = np.mean(probe_error_list)
-            logging.info(f"Probe based diagnostic: {probe_error:.5f}")
+            logging.info(f"Probe based diagnostic: {probe_error:.8f}")
 
     end_time = time.time()
     logging.info(f"Testing complete, time cost is {(end_time-start_time)/60:.2f} min")

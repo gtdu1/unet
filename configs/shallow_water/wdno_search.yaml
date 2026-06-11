@@ -1,0 +1,33 @@
+base_config: "configs/shallow_water/wdno.yaml"
+metric: "rmse"
+mode: "min"
+max_trials: null
+
+# Mirrors the existing diff_react WDNO sweep, adapted to shallow_water.
+search_space:
+  lr: [0.0001, 0.00005, 0.00002, 0.00001]
+  dim: [128, 256]
+  beta_schedule: ["sigmoid", "cosine"]
+
+fixed:
+  exp_name: "wdno_shallow_water_search"
+  dataset_name: "shallow_water"
+  model_name: "wdno"
+  pred_mode: "direct"
+  train_data_type: "numerical"
+  dim_mults: [1, 2]
+  wave_type: "bior1.3"
+  pad_mode: "zero"
+  loss_type: "l2"
+  timesteps: 1000
+  sampling_timesteps: 20
+  ddim_sampling_eta: 1.0
+  train_batch_size: 1
+  test_batch_size: 1
+  clip_grad_norm: 1.0
+  scheduler: "cosine"
+  num_update: 3000
+  val_interval: 1000
+  max_val_batches: 4
+  is_use_tb: false
+  N_plot: 0
